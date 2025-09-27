@@ -1,0 +1,75 @@
+-- Localização: ServerScriptService > GerenciadorDeCasas
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+
+local pastaLotes = Workspace:WaitForChild("LotesDisponiveis")
+local modelosDeCasas = ReplicatedStorage:WaitForChild("ModelosDeCasas")
+
+-- Tabela para controlar qual jogador é dono de qual lote
+local lotesOcupados = {} -- Ex: lotesOcupados["Lote01"] = "nomeDoJogador"
+
+-- Função que executa quando um jogador clica na placa
+local function aoEscolherCasa(player, lote)
+	-- Verifica se o lote está ocupado
+	if lotesOcupados[lote.Name] then
+		if lotesOcupados[lote.Name] == player.Name then
+			-- Se o próprio dono clicou, remove a casa
+			local casaParaRemover = Workspace.CasasJogadores:FindFirstChild(player.Name)
+			if casaParaRemover then
+				casaParaRemover:Destroy()
+			end
+			lotesOcupados[lote.Name] = nil
+			print(player.Name .. " removeu sua casa do " .. lote.Name)
+		else
+			print("Este lote já está ocupado por " .. lotesOcupados[lote.Name])
+		end
+		return
+	end
+
+	-- Verifica se o jogador já tem uma casa em outro lote
+	for _, dono in pairs(lotesOcupados) do
+		if dono == player.Name then
+			print(player.Name .. " já possui uma casa.")
+			return
+		end
+	end
+
+	-- Se o lote estiver livre e o jogador não tiver casa, cria uma
+	local casaEscolhida = modelosDeCasas.ModernHouse:Clone() -- Você pode adicionar uma GUI para escolher o modelo
+	casaEscolhida.Name = player.Name
+	casaEscolhida:SetPrimaryPartCFrame(lote.CFrame) -- Move a casa para a posição exata do lote
+	casaEscolhida.Parent = Workspace.CasasJogadores
+
+	lotesOcupados[lote.Name] = player.Name
+	print(player.Name .. " pegou o " .. lote.Name)
+end
+
+-- Adiciona um ClickDetector a cada placa de lote
+for _, lote in ipairs(pastaLotes:GetChildren()) do
+	local placa = lote:FindFirstChild("Placa") -- Assumindo que a placa tem o nome "Placa"
+	if placa then
+		local clickDetector = Instance.new("ClickDetector")
+		clickDetector.Parent = placa
+
+		clickDetector.MouseClick:Connect(function(player)
+			aoEscolherCasa(player, lote)
+		end)
+	end
+end
+
+-- Limpa o lote se o jogador sair do jogo
+Players.PlayerRemoving:Connect(function(player)
+	for nomeLote, nomeDono in pairs(lotesOcupados) do
+		if nomeDono == player.Name then
+			local casaParaRemover = Workspace.CasasJogadores:FindFirstChild(player.Name)
+			if casaParaRemover then
+				casaParaRemover:Destroy()
+			end
+			lotesOcupados[nomeLote] = nil
+			print("Limpando casa de " .. player.Name .. " do " .. nomeLote)
+			break
+		end
+	end
+end)
